@@ -67,12 +67,22 @@ function renderArchive() {
 
 function renderCaptionText(element, text = "") {
   element.replaceChildren();
-  const parts = text.split(/(\*[^*]+\*)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g);
   parts.forEach((part) => {
-    if (part.startsWith("*") && part.endsWith("*")) {
+    const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (part.startsWith("**") && part.endsWith("**")) {
+      const strong = document.createElement("strong");
+      strong.textContent = part.slice(2, -2);
+      element.append(strong);
+    } else if (part.startsWith("*") && part.endsWith("*")) {
       const emphasis = document.createElement("em");
       emphasis.textContent = part.slice(1, -1);
       element.append(emphasis);
+    } else if (link) {
+      const anchor = document.createElement("a");
+      anchor.href = link[2];
+      anchor.textContent = link[1];
+      element.append(anchor);
     } else {
       element.append(document.createTextNode(part));
     }
