@@ -196,6 +196,10 @@ h1 {
   text-align: center;
 }
 
+.comic-caption-secondary {
+  margin-top: 10px;
+}
+
 .comic-arrow {
   align-items: center;
   background: transparent;

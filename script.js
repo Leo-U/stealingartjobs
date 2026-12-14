@@ -13,6 +13,14 @@ const elements = {
   comicTitle: document.querySelector("#comic-title"),
   comicImage: document.querySelector("#comic-image"),
   comicCaption: document.querySelector("#comic-caption"),
+  comicCaptionSecondary: document.querySelector("#comic-caption-secondary") || (() => {
+    const paragraph = document.createElement("p");
+    paragraph.className = "comic-caption comic-caption-secondary";
+    paragraph.id = "comic-caption-secondary";
+    paragraph.hidden = true;
+    document.querySelector("#comic-caption").after(paragraph);
+    return paragraph;
+  })(),
   comicTranscript: document.querySelector("#comic-transcript"),
   comicTranscriptCopy: document.querySelector("#comic-transcript-copy"),
   comicPrevious: document.querySelector("#comic-previous"),
@@ -57,19 +65,32 @@ function renderArchive() {
   `).join("");
 }
 
-function renderCaption(caption = "") {
-  elements.comicCaption.replaceChildren();
-  const parts = caption.split(/(\*[^*]+\*)/g);
+function renderCaptionText(element, text = "") {
+  element.replaceChildren();
+  const parts = text.split(/(\*[^*]+\*)/g);
   parts.forEach((part) => {
     if (part.startsWith("*") && part.endsWith("*")) {
       const emphasis = document.createElement("em");
       emphasis.textContent = part.slice(1, -1);
-      elements.comicCaption.append(emphasis);
+      element.append(emphasis);
     } else {
-      elements.comicCaption.append(document.createTextNode(part));
+      element.append(document.createTextNode(part));
     }
   });
+}
+
+function renderCaption(caption = "", secondary = "", source = null) {
+  renderCaptionText(elements.comicCaption, caption);
   elements.comicCaption.hidden = !caption;
+  renderCaptionText(elements.comicCaptionSecondary, secondary);
+  if (source?.url && source?.label) {
+    elements.comicCaptionSecondary.append(document.createTextNode(" Source: "));
+    const link = document.createElement("a");
+    link.href = source.url;
+    link.textContent = source.label;
+    elements.comicCaptionSecondary.append(link, document.createTextNode("."));
+  }
+  elements.comicCaptionSecondary.hidden = !(secondary || source);
 }
 
 function renderTranscript(lines = []) {
@@ -160,7 +181,7 @@ function showComic(index, updateUrl = true, revealStart = updateUrl) {
   elements.comicImage.alt = comic.alt;
   elements.comicImage.hidden = false;
   renderAuthorNote(comic.authorNote);
-  renderCaption(comic.caption);
+  renderCaption(comic.caption, comic.captionSecondary, comic.captionSource);
   renderTranscript(comic.transcript);
   elements.readerPosition.textContent = `${state.currentIndex + 1} / ${state.comics.length}`;
   elements.firstButton.disabled = state.currentIndex === 0;
