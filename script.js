@@ -21,6 +21,14 @@ const elements = {
     document.querySelector("#comic-caption").after(paragraph);
     return paragraph;
   })(),
+  comicCaptionTertiary: document.querySelector("#comic-caption-tertiary") || (() => {
+    const paragraph = document.createElement("p");
+    paragraph.className = "comic-caption comic-caption-secondary";
+    paragraph.id = "comic-caption-tertiary";
+    paragraph.hidden = true;
+    document.querySelector("#comic-caption-secondary").after(paragraph);
+    return paragraph;
+  })(),
   comicTranscript: document.querySelector("#comic-transcript"),
   comicTranscriptCopy: document.querySelector("#comic-transcript-copy"),
   comicPrevious: document.querySelector("#comic-previous"),
@@ -89,7 +97,7 @@ function renderCaptionText(element, text = "") {
   });
 }
 
-function renderCaption(caption = "", secondary = "", source = null) {
+function renderCaption(caption = "", secondary = "", source = null, tertiary = "") {
   renderCaptionText(elements.comicCaption, caption);
   elements.comicCaption.hidden = !caption;
   renderCaptionText(elements.comicCaptionSecondary, secondary);
@@ -101,6 +109,8 @@ function renderCaption(caption = "", secondary = "", source = null) {
     elements.comicCaptionSecondary.append(link, document.createTextNode("."));
   }
   elements.comicCaptionSecondary.hidden = !(secondary || source);
+  renderCaptionText(elements.comicCaptionTertiary, tertiary);
+  elements.comicCaptionTertiary.hidden = !tertiary;
 }
 
 function renderTranscript(lines = []) {
@@ -191,7 +201,7 @@ function showComic(index, updateUrl = true, revealStart = updateUrl) {
   elements.comicImage.alt = comic.alt;
   elements.comicImage.hidden = false;
   renderAuthorNote(comic.authorNote);
-  renderCaption(comic.caption, comic.captionSecondary, comic.captionSource);
+  renderCaption(comic.caption, comic.captionSecondary, comic.captionSource, comic.captionTertiary);
   renderTranscript(comic.transcript);
   elements.readerPosition.textContent = `${state.currentIndex + 1} / ${state.comics.length}`;
   elements.firstButton.disabled = state.currentIndex === 0;
