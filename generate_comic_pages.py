@@ -23,13 +23,18 @@ def replace(pattern: str, replacement: str, page: str) -> str:
 
 
 def rich_caption(text: str) -> str:
-    parts = re.split(r"(\*[^*]+\*)", text)
-    return "".join(
-        f"<em>{html.escape(part[1:-1])}</em>"
-        if part.startswith("*") and part.endswith("*")
-        else html.escape(part)
-        for part in parts
-    )
+    parts = re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\(https?://[^)]+\))", text)
+    rendered = []
+    for part in parts:
+        if part.startswith("**") and part.endswith("**"):
+            rendered.append(f"<strong>{html.escape(part[2:-2])}</strong>")
+        elif part.startswith("*") and part.endswith("*"):
+            rendered.append(f"<em>{html.escape(part[1:-1])}</em>")
+        elif link := re.fullmatch(r"\[([^\]]+)\]\((https?://[^)]+)\)", part):
+            rendered.append(f'<a href="{html.escape(link.group(2), quote=True)}">{html.escape(link.group(1))}</a>')
+        else:
+            rendered.append(html.escape(part))
+    return "".join(rendered)
 
 
 def iso_date(display_date: str) -> str:
@@ -74,6 +79,25 @@ def render_homepage(template: str, comic: dict, index: int, total: int) -> str:
         count=1,
     )
     return page
+
+
+def render_redirect(target_slug: str) -> str:
+    target = f"{SITE}/comics/{target_slug}/"
+    return f'''<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex,follow" />
+    <meta http-equiv="refresh" content="0; url={html.escape(target, quote=True)}" />
+    <link rel="canonical" href="{html.escape(target, quote=True)}" />
+    <title>Comic moved — Stealing Art Jobs</title>
+  </head>
+  <body>
+    <p>This comic has moved to <a href="{html.escape(target, quote=True)}">{html.escape(target)}</a>.</p>
+    <script>location.replace({json.dumps(target)});</script>
+  </body>
+</html>
+'''
 
 
 def render_page(template: str, comic: dict, index: int, total: int) -> str:
@@ -130,8 +154,17 @@ def render_page(template: str, comic: dict, index: int, total: int) -> str:
     image = f'<img id="comic-image" src="{html.escape(comic["image"], quote=True)}" alt="{html.escape(comic["alt"], quote=True)}" />'
     page = replace(r'<img id="comic-image".*?/>', image, page)
     caption = comic.get("caption", "")
-    caption_html = f'<p class="comic-caption" id="comic-caption">{rich_caption(caption)}</p>' if caption else '<p class="comic-caption" id="comic-caption" hidden></p>'
-    page = replace(r'<p class="comic-caption" id="comic-caption".*?</p>', caption_html, page)
+    caption_secondary = comic.get("captionSecondary", "")
+    caption_tertiary = comic.get("captionTertiary", "")
+    caption_source = comic.get("captionSource")
+    primary_caption_html = f'<p class="comic-caption" id="comic-caption">{rich_caption(caption)}</p>' if caption else '<p class="comic-caption" id="comic-caption" hidden></p>'
+    secondary_content = rich_caption(caption_secondary)
+    if caption_source:
+        secondary_content += f' Source: <a href="{html.escape(caption_source["url"], quote=True)}">{html.escape(caption_source["label"])}</a>.'
+    secondary_caption_html = f'\n        <p class="comic-caption comic-caption-secondary" id="comic-caption-secondary">{secondary_content}</p>' if secondary_content else ''
+    tertiary_caption_html = f'\n        <p class="comic-caption comic-caption-secondary" id="comic-caption-tertiary">{rich_caption(caption_tertiary)}</p>' if caption_tertiary else ''
+    caption_html = f'{primary_caption_html}{secondary_caption_html}{tertiary_caption_html}'
+    page = replace(r'<p class="comic-caption" id="comic-caption".*?</p>(?:\s*<p class="comic-caption comic-caption-secondary" id="comic-caption-secondary".*?</p>)?(?:\s*<p class="comic-caption comic-caption-secondary" id="comic-caption-tertiary".*?</p>)?', caption_html, page)
     page = replace(r'(<span class="reader-position" id="reader-position">).*?(</span>)', rf"\g<1>{index + 1} / {total}\g<2>", page)
     transcript = "\n".join(f"            <p>{html.escape(line)}</p>" for line in comic["transcript"])
     transcript_html = f'''<details class="comic-transcript" id="comic-transcript">
@@ -163,6 +196,10 @@ def main() -> None:
         destination = ROOT / "comics" / comic["slug"] / "index.html"
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(render_page(template, comic, index, len(comics)), encoding="utf-8")
+        for alias in comic.get("aliases", []):
+            alias_destination = ROOT / "comics" / alias / "index.html"
+            alias_destination.parent.mkdir(parents=True, exist_ok=True)
+            alias_destination.write_text(render_redirect(comic["slug"]), encoding="utf-8")
 
     (ROOT / "index.html").write_text(
         render_homepage(template, comics[-1], len(comics) - 1, len(comics)),
